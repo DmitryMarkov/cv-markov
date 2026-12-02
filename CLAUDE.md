@@ -131,11 +131,11 @@ Which runs happen (`.github/workflows/pipeline.yml`) — each branch is tested o
 
 - push to `master` → `checks` + `test`, then `deploy`;
 - push to `renovate/**` → `checks` + `test`. Renovate merges its branches itself (`automergeType: branch`, no pull request) once they are green, so it needs these runs on push;
-- `pull_request` → `checks` + `test`, except for a Renovate branch with a pull request (a major update): that one is already tested on push;
+- `pull_request` → `checks` + `test`, except for a Renovate branch of this repository with a pull request (a major update): that one is already tested on push. A pull request from a fork is always tested, whatever its branch is named;
 - pushes to other branches run nothing until they have a pull request;
 - `concurrency: ci-<ref>`: a newer push cancels the run before it, except on `master`.
 
-Jobs: `checks` (one install, then the steps `lint`, `editor-config`, `html-validate`, `markdown`, `security-audit`, `Build`, `lighthouse` — each runs even if one before it failed, so a run shows everything that is wrong), `test` (Playwright, in its container), `deploy`. They used to be seven jobs, each paying for checkout, Node and the dependencies again.
+Jobs: `checks` (one install, then the steps `lint`, `editor-config`, `html-validate`, `markdown`, `security-audit`, `Build`, `lighthouse` — the lints, the audit and the build each run even if one before them failed, so a run shows everything that is wrong; none runs if the install failed, and `lighthouse` runs only after a successful `Build`), `test` (Playwright, in its container), `deploy` (master only; it installs and builds on its own, as before). The checks and Lighthouse used to be six jobs of their own besides `test`, each paying for checkout, Node and the dependencies again.
 
 In `.github/workflows/pipeline.yml`, every job runs steps in this order: `actions/checkout` → `corepack enable` → `actions/setup-node@v6.4.0` (with `cache: 'yarn'`) → `yarn install --immutable`. `corepack enable` must come *before* `setup-node@cache:'yarn'`: setup-node calls `yarn cache dir` internally to locate the cache directory, and without corepack already enabled that call resolves to the runner's preinstalled Yarn 1.22, which refuses to run because of the `packageManager` mismatch. Corepack's shims read the active Node from PATH at call time, so enabling it before setup-node still picks up setup-node's Node correctly.
 

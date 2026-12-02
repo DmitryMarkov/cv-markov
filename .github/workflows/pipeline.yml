@@ -19,8 +19,9 @@ jobs:
   # The lints, the audit and Lighthouse share one install: each was a job of its own, and every job paid a minute
   # or so for checkout, Node and the dependencies again. The steps keep the names the jobs had.
   checks:
-    # A Renovate branch that has a pull request (a major update) is already tested on push.
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/')
+    # A Renovate branch of this repository that has a pull request (a major update) is already tested on push. A
+    # pull request from a fork is always tested, whatever its branch is called: no push run exists for it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -61,7 +62,7 @@ jobs:
           uploadArtifacts: true
 
   test:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'renovate/')
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
