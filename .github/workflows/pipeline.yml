@@ -1,6 +1,7 @@
 name: CI Pipeline
-# A branch is tested once: as its pull request, or — for Renovate, which merges its branches by itself once they
-# are green, without a pull request — on push. master is tested on push and then deployed.
+# A branch is tested once. Most are tested as their pull request. Renovate's are tested on push: it merges its
+# branches by itself once they are green, without a pull request — and a major update, which waits for a review in a
+# pull request, is still tested on push (the pull request's run skips it). master is tested on push and deployed.
 on:
   push:
     branches: [master, 'renovate/**']

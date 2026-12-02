@@ -130,7 +130,7 @@ The page content is wrapped in `<main>` so the `landmark-one-main` audit passes;
 Which runs happen (`.github/workflows/pipeline.yml`) — each branch is tested once:
 
 - push to `master` → `checks` + `test`, then `deploy`;
-- push to `renovate/**` → `checks` + `test`. Renovate merges its branches itself (`automergeType: branch`, no pull request) once they are green, so it needs these runs on push;
+- push to `renovate/**` → `checks` + `test`. Renovate merges its branches itself (`automergeType: branch`, no pull request) once they are green, so it needs these runs on push. A major update is the exception: automerge is off for it, so Renovate opens a pull request — and its checks still come from these push runs;
 - `pull_request` → `checks` + `test`, except for a Renovate branch of this repository with a pull request (a major update): that one is already tested on push. A pull request from a fork is always tested, whatever its branch is named;
 - pushes to other branches run nothing until they have a pull request;
 - `concurrency: ci-<ref>`: a newer push cancels the run before it, except on `master`.
