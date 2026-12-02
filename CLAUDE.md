@@ -80,7 +80,7 @@ SSH/rsync was the original choice but OrangeHost support confirmed SSH is not av
 
 ### CI deploy (GitHub Actions)
 
-`.github/workflows/pipeline.yml` contains a `deploy` job that runs the same `scripts/deploy.sh` on every push to `master` (and via manual `workflow_dispatch`). It `needs:` every lint/test job — a red CI blocks the deploy. The job is also gated by `if: github.ref == 'refs/heads/master'`, so pushes to feature branches never touch production. A `concurrency: deploy-production` group serialises overlapping runs (the second waits for the first; nothing is cancelled mid-upload).
+`.github/workflows/pipeline.yml` contains a `deploy` job that runs the same `scripts/deploy.sh` on every push to `master` (and via manual `workflow_dispatch`). It `needs:` both `checks` and `test` — a red CI blocks the deploy. The job is also gated by `if: github.ref == 'refs/heads/master'`, so pushes to feature branches never touch production. A `concurrency: deploy-production` group serialises overlapping runs (the second waits for the first; nothing is cancelled mid-upload).
 
 Manual run: `gh workflow run "CI Pipeline" --ref master` (or the "Run workflow" button on the Actions tab).
 
@@ -101,7 +101,7 @@ The repo is public; `scripts/deploy.sh` and `.env.deploy.example` must stay free
 
 ## Lighthouse CI
 
-`.github/workflows/pipeline.yml` runs a `lighthouse` job in parallel with the other lint jobs and gates the `deploy` job on it. Config lives in `.lighthouserc.json` at the repo root.
+`.github/workflows/pipeline.yml` runs Lighthouse as the last step of the `checks` job (after the lints and `yarn build`), so it gates the `deploy` job. Config lives in `.lighthouserc.json` at the repo root.
 
 - Server: `yarn preview` started by the action (same pattern Playwright uses) — checks the production build before any FTPS upload.
 - Profile: mobile-only with `--headless=new`; desktop scores equal-or-higher than mobile, so a passing mobile run implies desktop also passes. Adding a desktop run would double CI time without changing the gating outcome.
@@ -114,7 +114,7 @@ The page content is wrapped in `<main>` so the `landmark-one-main` audit passes;
 
 ## HTML validation
 
-`.htmlvalidate.json` extends `html-validate:recommended` but overrides two stylistic rules to align with Prettier (the source of truth for formatting): `doctype-style` accepts `lowercase` (Prettier 3 always lowercases `<!doctype html>`) and `void-style` accepts `selfclose` (Prettier outputs `<meta />`). Without these overrides, the formatter and the linter would chase each other forever. Substantive rules (alt text, attribute names, deprecated tags, accessibility) stay strict. The CI `html-validate` job no longer needs `actions/setup-java` — pure JS.
+`.htmlvalidate.json` extends `html-validate:recommended` but overrides two stylistic rules to align with Prettier (the source of truth for formatting): `doctype-style` accepts `lowercase` (Prettier 3 always lowercases `<!doctype html>`) and `void-style` accepts `selfclose` (Prettier outputs `<meta />`). Without these overrides, the formatter and the linter would chase each other forever. Substantive rules (alt text, attribute names, deprecated tags, accessibility) stay strict. The CI `html-validate` step no longer needs `actions/setup-java` — pure JS.
 
 ## Conventions enforced by tooling
 
@@ -126,6 +126,16 @@ The page content is wrapped in `<main>` so the `landmark-one-main` audit passes;
 - Renovate is enabled with full automerge (including major); dependency PRs land on green CI without review.
 
 ## CI specifics
+
+Which runs happen (`.github/workflows/pipeline.yml`) — each branch is tested once:
+
+- push to `master` → `checks` + `test`, then `deploy`;
+- push to `renovate/**` → `checks` + `test`. Renovate merges its branches itself (`automergeType: branch`, no pull request) once they are green, so it needs these runs on push;
+- `pull_request` → `checks` + `test`, except for a Renovate branch with a pull request (a major update): that one is already tested on push;
+- pushes to other branches run nothing until they have a pull request;
+- `concurrency: ci-<ref>`: a newer push cancels the run before it, except on `master`.
+
+Jobs: `checks` (one install, then the steps `lint`, `editor-config`, `html-validate`, `markdown`, `security-audit`, `Build`, `lighthouse` — each runs even if one before it failed, so a run shows everything that is wrong), `test` (Playwright, in its container), `deploy`. They used to be seven jobs, each paying for checkout, Node and the dependencies again.
 
 In `.github/workflows/pipeline.yml`, every job runs steps in this order: `actions/checkout` → `corepack enable` → `actions/setup-node@v6.4.0` (with `cache: 'yarn'`) → `yarn install --immutable`. `corepack enable` must come *before* `setup-node@cache:'yarn'`: setup-node calls `yarn cache dir` internally to locate the cache directory, and without corepack already enabled that call resolves to the runner's preinstalled Yarn 1.22, which refuses to run because of the `packageManager` mismatch. Corepack's shims read the active Node from PATH at call time, so enabling it before setup-node still picks up setup-node's Node correctly.
 
