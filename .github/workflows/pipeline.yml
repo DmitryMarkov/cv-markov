@@ -1,13 +1,28 @@
 name: CI Pipeline
+# A branch is tested once. Most are tested as their pull request. Renovate's are tested on push: it merges its
+# branches by itself once they are green, without a pull request — and a major update, which waits for a review in a
+# pull request, is still tested on push (the pull request's run skips it). master is tested on push and deployed.
 on:
   push:
+    branches: [master, 'renovate/**']
+  pull_request:
   workflow_dispatch:
+
+# A newer push takes the place of the run before it; on master every run finishes (each may deploy).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 env:
   NODE_VERSION: 24.x
 
 jobs:
-  lint:
+  # The lints, the audit and Lighthouse share one install: each was a job of its own, and every job paid a minute
+  # or so for checkout, Node and the dependencies again. The steps keep the names the jobs had.
+  checks:
+    # A Renovate branch of this repository that has a pull request (a major update) is already tested on push. A
+    # pull request from a fork is always tested, whatever its branch is called: no push run exists for it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -18,87 +33,37 @@ jobs:
           cache: 'yarn'
 
       - name: Install dependencies
+        id: install
         run: yarn install --immutable
-      - run: yarn css
-
-  editor-config:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: corepack enable
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
-
-      - name: Install dependencies
-        run: yarn install --immutable
-      - run: yarn editorconfig
-
-
-  html-validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: corepack enable
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
-
-      - name: Install dependencies
-        run: yarn install --immutable
-      - run: yarn html
-
-  markdown:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: corepack enable
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
-
-      - name: Install dependencies
-        run: yarn install --immutable
-      - run: yarn markdown
-
-  security-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: corepack enable
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
-
-      - name: Install dependencies
-        run: yarn install --immutable
-      - run: yarn security-audit
-
-  lighthouse:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: corepack enable
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'yarn'
-
-      - name: Install dependencies
-        run: yarn install --immutable
+      # Every check runs even when one before it failed, so a run shows all that is wrong at once; none runs without
+      # the dependencies.
+      - name: lint
+        run: yarn css
+      - name: editor-config
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn editorconfig
+      - name: html-validate
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn html
+      - name: markdown
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn markdown
+      - name: security-audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn security-audit
       - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn build
-      - name: Run Lighthouse CI
+      - name: lighthouse
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: treosh/lighthouse-ci-action@12.6.2
         with:
           configPath: ./.lighthouserc.json
           uploadArtifacts: true
 
   test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -123,7 +88,7 @@ jobs:
             test-results
 
   deploy:
-    needs: [lint, editor-config, html-validate, lighthouse, markdown, security-audit, test]
+    needs: [checks, test]
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
