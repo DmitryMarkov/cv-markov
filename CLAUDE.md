@@ -123,7 +123,7 @@ The page content is wrapped in `<main>` so the `landmark-one-main` audit passes;
 - **No direct commits to `master`** — `pre-commit` husky hook hard-fails. Work on a feature branch.
 - `pre-commit` runs `lint-staged`: prettier + stylelint on `*.{css,html}`, remark on `!(CLAUDE).md` (CLAUDE.md is excluded from the markdown style-guide lint).
 - Prettier config lives in `package.json`: `singleQuote`, no semicolons, `printWidth: 76`, `arrowParens: avoid`. Stylelint registers `stylelint-prettier` via `plugins` + `"prettier/prettier": true` directly instead of `extends: "stylelint-prettier/recommended"` — that preset uses `plugins: ["."]`, which stylelint 18 can no longer resolve (upstream fix pending in prettier/stylelint-prettier#395). Once a compatible release ships, switching back to `extends` is optional.
-- Renovate is enabled with full automerge (including major); dependency PRs land on green CI without review.
+- Renovate (config in `package.json#renovate`) comes **once a week, before 7am on Monday** (Europe/Berlin). Every minor, patch, pin and digest update comes together in one branch, `renovate/all-minor-patch`; Renovate merges it by itself on green CI, which makes one run and one deploy a week. Playwright keeps a group of its own, because the npm package and the Docker image must move together. A major update gets a pull request of its own and waits for review (`major.automerge: false`). Security updates (vulnerability alerts) don't wait for the schedule.
 
 ## CI specifics
 

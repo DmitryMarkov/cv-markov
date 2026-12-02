@@ -113,10 +113,25 @@
     "extends": [
       "config:recommended"
     ],
+    "timezone": "Europe/Berlin",
+    "schedule": [
+      "before 7am on monday"
+    ],
     "major": {
       "automerge": false
     },
     "packageRules": [
+      {
+        "description": "Everything but a major update comes together, once a week: one branch, one run, one deploy. Playwright, grouped below, keeps a branch of its own (a later rule wins).",
+        "matchUpdateTypes": [
+          "minor",
+          "patch",
+          "pin",
+          "digest"
+        ],
+        "groupName": "all non-major dependencies",
+        "groupSlug": "all-minor-patch"
+      },
       {
         "groupName": "playwright",
         "groupSlug": "playwright",
