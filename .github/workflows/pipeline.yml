@@ -57,7 +57,7 @@ jobs:
         run: yarn build
       - name: lighthouse
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        uses: treosh/lighthouse-ci-action@13.8.0
+        uses: treosh/lighthouse-ci-action@13.9.0
         with:
           configPath: ./.lighthouserc.json
           uploadArtifacts: true
