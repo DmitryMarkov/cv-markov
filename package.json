@@ -120,6 +120,22 @@
     "major": {
       "automerge": false
     },
+    "customManagers": [
+      {
+        "description": "Corepack is installed from npm before `corepack enable` (Node 25+ no longer bundles it); keep that pinned version current.",
+        "customType": "regex",
+        "managerFilePatterns": [
+          "/^\\.github/workflows/pipeline\\.yml$/",
+          "/^docker-compose\\.yml$/",
+          "/^Dockerfile$/"
+        ],
+        "matchStrings": [
+          "corepack@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        ],
+        "depNameTemplate": "corepack",
+        "datasourceTemplate": "npm"
+      }
+    ],
     "packageRules": [
       {
         "description": "Everything but a major update comes together, once a week: one branch, one run, one deploy. Playwright, grouped below, keeps a branch of its own (a later rule wins).",
